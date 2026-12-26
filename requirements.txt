@@ -1,0 +1,54 @@
+# KiCAD MCP Server - Python Dependencies
+# Production dependencies only
+
+# MCP protocol SDK — the Python front end (python/mcp_server.py) serves the
+# tool surface over stdio with this. Version 2 renamed FastMCP to MCPServer.
+mcp>=2.0
+
+# KiCAD Python API (IPC / real-time UI sync)
+#
+# NOTE (protobuf): kicad-python declares `protobuf<6`, but its generated
+# protobuf modules load and run unchanged on protobuf 7.x. Verified with
+# kicad-python 0.9.3 + protobuf 7.36.2 on KiCad 10.0.8 / Python 3.14: importing
+# kipy, kipy.proto.board.board_types_pb2 and the IPC backend all succeed, so
+# the pin is conservative rather than a real runtime constraint.
+# In a shared venv that other projects need protobuf 7.x in, keep 7.x:
+#     pip install -r requirements.txt && pip install "protobuf>=7"
+# pip prints a dependency-conflict warning for kicad-python afterwards; it is
+# benign (the version is only metadata).
+kicad-python>=0.5.0
+
+# S-expression parsing used by the MCP runtime
+sexpdata>=1.0.2
+
+# KiPart — builds .kicad_sym symbol libraries from a CSV pin list, used by the
+# create_symbol_from_csv tool. Not imported at server startup: the tool reports a
+# clear "install kipart" message when it is absent, so a missing package never
+# breaks the server. generate_requirements.sh installs it into the project venv.
+kipart>=2.0
+
+# Schematic manipulation
+kicad-skip>=0.1.0
+
+# Image processing for board rendering
+Pillow>=9.0.0
+
+# SVG rendering
+# Declared rasterizer for schematic/board view PNGs (#274): ships binary
+# wheels on Windows/macOS/Linux, so a stock pip install always has a working
+# SVG->PNG converter. cairosvg stays as the second choice -- its native cairo
+# runtime cannot be assumed on Windows.
+pymupdf>=1.24
+cairosvg>=2.7.0
+
+# Colored logging
+colorlog>=6.7.0
+
+# Data validation (for future features)
+pydantic>=2.5.0
+
+# HTTP requests (for JLCPCB/Digikey APIs - future)
+requests>=2.32.5
+
+# Environment variable management
+python-dotenv>=1.0.0

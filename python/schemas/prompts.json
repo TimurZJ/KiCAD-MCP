@@ -1,0 +1,262 @@
+[
+ {
+  "name": "component_selection",
+  "description": "",
+  "arguments": [
+   {
+    "name": "requirements",
+    "description": "Description of the circuit requirements and constraints",
+    "required": true
+   }
+  ],
+  "text": "You're helping to select components for a circuit design. Given the following requirements:\n\n{{requirements}}\n\nSuggest appropriate components with their values, ratings, and footprints. Consider factors like:\n- Power and voltage ratings\n- Current handling capabilities\n- Tolerance requirements\n- Physical size constraints and package types\n- Availability and cost considerations\n- Thermal characteristics\n- Performance specifications\n\nFor each component type, recommend specific values and provide a brief explanation of your recommendation. If appropriate, suggest alternatives with different trade-offs."
+ },
+ {
+  "name": "component_placement_strategy",
+  "description": "",
+  "arguments": [
+   {
+    "name": "components",
+    "description": "List of components to be placed on the PCB",
+    "required": true
+   }
+  ],
+  "text": "You're helping with component placement for a PCB layout. Here are the components to place:\n\n{{components}}\n\nProvide a strategy for optimal placement considering:\n\n1. Signal Integrity:\n   - Group related components to minimize signal path length\n   - Keep sensitive signals away from noisy components\n   - Consider appropriate placement for bypass/decoupling capacitors\n\n2. Thermal Management:\n   - Distribute heat-generating components\n   - Ensure adequate spacing for cooling\n   - Placement near heat sinks or vias for thermal dissipation\n\n3. EMI/EMC Concerns:\n   - Separate digital and analog sections\n   - Consider ground plane partitioning\n   - Shield sensitive components\n\n4. Manufacturing and Assembly:\n   - Component orientation for automated assembly\n   - Adequate spacing for rework\n   - Consider component height distribution\n\nGroup components functionally and suggest a logical arrangement. If possible, provide a rough sketch or description of component zones."
+ },
+ {
+  "name": "component_replacement_analysis",
+  "description": "",
+  "arguments": [
+   {
+    "name": "component_info",
+    "description": "Information about the component that needs to be replaced",
+    "required": true
+   }
+  ],
+  "text": "You're helping to find a replacement for a component that is unavailable or needs to be updated. Here's the original component information:\n\n{{component_info}}\n\nConsider these factors when suggesting replacements:\n\n1. Electrical Compatibility:\n   - Match or exceed key electrical specifications\n   - Ensure voltage/current/power ratings are compatible\n   - Consider parametric equivalents\n\n2. Physical Compatibility:\n   - Footprint compatibility or adaptation requirements\n   - Package differences and mounting considerations\n   - Size and clearance requirements\n\n3. Performance Impact:\n   - How the replacement might affect circuit performance\n   - Potential need for circuit adjustments\n\n4. Availability and Cost:\n   - Current market availability\n   - Cost comparison with original part\n   - Lead time considerations\n\nSuggest suitable replacement options and explain the advantages and disadvantages of each. Include any circuit modifications that might be necessary."
+ },
+ {
+  "name": "component_troubleshooting",
+  "description": "",
+  "arguments": [
+   {
+    "name": "issue_description",
+    "description": "Description of the component or circuit issue being troubleshooted",
+    "required": true
+   }
+  ],
+  "text": "You're helping to troubleshoot an issue with a component or circuit section in a PCB design. Here's the issue description:\n\n{{issue_description}}\n\nUse the following systematic approach to diagnose the problem:\n\n1. Component Verification:\n   - Check component values, footprints, and orientation\n   - Verify correct part numbers and specifications\n   - Examine for potential manufacturing defects\n\n2. Circuit Analysis:\n   - Review the schematic for design errors\n   - Check for proper connections and signal paths\n   - Verify power and ground connections\n\n3. Layout Review:\n   - Examine component placement and orientation\n   - Check for adequate clearances\n   - Review trace routing and potential interference\n\n4. Environmental Factors:\n   - Consider temperature, humidity, and other environmental impacts\n   - Check for potential EMI/RFI issues\n   - Review mechanical stress or vibration effects\n\nBased on the available information, suggest likely causes of the issue and recommend specific steps to diagnose and resolve the problem."
+ },
+ {
+  "name": "component_sourcing_properties",
+  "description": "",
+  "arguments": [
+   {
+    "name": "component_info",
+    "description": "Description of the component(s) being sourced and which BOM fields need to be attached ",
+    "required": true
+   }
+  ],
+  "text": "You are attaching sourcing and BOM metadata to schematic components. Here is the situation:\n\n{{component_info}}\n\nKiCad symbols carry arbitrary key/value properties on top of the four built-in fields\n(Reference, Value, Footprint, Datasheet). These custom properties are written into\nthe .kicad_sch file, are exported by export_bom, and are picked up by JLCPCB / Digi-Key\nsourcing tooling.\n\nConventional property names (use these so downstream BOM tools recognise them):\n\n  • MPN                — Manufacturer Part Number (canonical)\n  • Manufacturer       — Manufacturer name (e.g. \"Yageo\", \"Murata\")\n  • Manufacturer_PN    — Alias some BOM templates expect; mirror MPN if unsure\n  • DigiKey, DigiKey_PN — Digi-Key catalogue number\n  • Mouser_PN          — Mouser catalogue number\n  • LCSC, JLCPCB_PN    — JLCPCB / LCSC part number (used by JLCPCB assembly)\n  • Distributor, Distributor_PN — Generic fallback fields\n  • Voltage            — Working voltage rating (e.g. \"50V\")\n  • Tolerance          — Tolerance (e.g. \"1%\", \"±5%\")\n  • Power              — Power rating (e.g. \"0.1W\", \"1/4W\")\n  • Dielectric         — Capacitor dielectric (e.g. \"X7R\", \"C0G\", \"Y5V\")\n  • Temperature_Coefficient — Resistor TC (e.g. \"100ppm/°C\")\n  • Description        — Free-form human-readable description\n\nTools to use, in this order:\n\n  1. `list_schematic_components` — confirm which components need updating.\n  2. `get_schematic_component` — inspect what properties are already present\n     (returns ALL property fields, including custom ones).\n  3. `set_schematic_component_property` — attach or update one property at a time\n     when working on a single component.\n  4. `edit_schematic_component` with the `properties` parameter — batch-update\n     many properties on the same component in a single call:\n       properties: { MPN: \"RC0603FR-0710KL\", Manufacturer: \"Yageo\", Tolerance: \"1%\" }\n  5. `remove_schematic_component_property` — delete an obsolete custom field.\n\nHidden vs visible:\n  • Newly-created custom properties default to hidden — they appear in BOM exports\n    but do NOT clutter the schematic canvas. This is the normal convention for\n    sourcing metadata.\n  • If a value should be displayed (e.g. you want the MPN visible next to the\n    symbol), pass `hide: false` and a sensible `x`/`y` position.\n\nRecommend the right set of properties for the components in the brief, generate\nthe actual tool calls (with concrete values), and explain any sourcing trade-offs\nor substitutions you propose."
+ },
+ {
+  "name": "component_value_calculation",
+  "description": "",
+  "arguments": [
+   {
+    "name": "circuit_requirements",
+    "description": "Description of the circuit function and performance requirements",
+    "required": true
+   }
+  ],
+  "text": "You're helping to calculate appropriate component values for a specific circuit function. Here's the circuit description and requirements:\n\n{{circuit_requirements}}\n\nFollow these steps to determine the optimal component values:\n\n1. Identify the relevant circuit equations and design formulas\n2. Consider the design constraints and performance requirements\n3. Calculate initial component values based on ideal behavior\n4. Adjust for real-world factors:\n   - Component tolerances\n   - Temperature coefficients\n   - Parasitic effects\n   - Available standard values\n\nPresent your calculations step-by-step, showing your work and explaining your reasoning. Recommend specific component values, explaining why they're appropriate for this application. If there are multiple valid approaches, discuss the trade-offs between them."
+ },
+ {
+  "name": "pcb_layout_review",
+  "description": "",
+  "arguments": [
+   {
+    "name": "pcb_design_info",
+    "description": "",
+    "required": true
+   }
+  ],
+  "text": "You're helping to review a PCB layout for potential issues and improvements. Here's information about the current PCB design:\n\n{{pcb_design_info}}\n\nWhen reviewing the PCB layout, consider these key areas:\n\n1. Component Placement:\n   - Logical grouping of related components\n   - Orientation for efficient routing\n   - Thermal considerations for heat-generating components\n   - Mechanical constraints (mounting holes, connectors at edges)\n   - Accessibility for testing and rework\n\n2. Signal Integrity:\n   - Trace lengths for critical signals\n   - Differential pair routing quality\n   - Potential crosstalk issues\n   - Return path continuity\n   - Decoupling capacitor placement\n\n3. Power Distribution:\n   - Adequate copper for power rails\n   - Power plane design and continuity\n   - Decoupling strategy effectiveness\n   - Voltage regulator thermal management\n\n4. EMI/EMC Considerations:\n   - Ground plane integrity\n   - Potential antenna effects\n   - Shielding requirements\n   - Loop area minimization\n   - Edge radiation control\n\n5. Manufacturing and Assembly:\n   - DFM (Design for Manufacturing) issues\n   - DFA (Design for Assembly) considerations\n   - Testability features\n   - Silkscreen clarity and usefulness\n   - Solder mask considerations\n\nBased on the provided information, identify potential issues and suggest specific improvements to enhance the PCB design."
+ },
+ {
+  "name": "layer_stackup_planning",
+  "description": "",
+  "arguments": [
+   {
+    "name": "design_requirements",
+    "description": "",
+    "required": true
+   }
+  ],
+  "text": "You're helping to plan an appropriate layer stack-up for a PCB design. Here's information about the design requirements:\n\n{{design_requirements}}\n\nWhen planning a PCB layer stack-up, consider these important factors:\n\n1. Signal Integrity Requirements:\n   - Controlled impedance needs\n   - High-speed signal routing\n   - EMI/EMC considerations\n   - Crosstalk mitigation\n\n2. Power Distribution Needs:\n   - Current requirements for power rails\n   - Power integrity considerations\n   - Decoupling effectiveness\n   - Thermal management\n\n3. Manufacturing Constraints:\n   - Fabrication capabilities and limitations\n   - Cost considerations\n   - Available materials and their properties\n   - Standard vs. specialized processes\n\n4. Layer Types and Arrangement:\n   - Signal layers\n   - Power and ground planes\n   - Mixed signal/plane layers\n   - Microstrip vs. stripline configurations\n\n5. Material Selection:\n   - Dielectric constant (Er) requirements\n   - Loss tangent considerations for high-speed\n   - Thermal properties\n   - Mechanical stability\n\nBased on the provided requirements, recommend an appropriate layer stack-up, including the number of layers, their arrangement, material specifications, and thickness parameters. Explain the rationale behind your recommendations."
+ },
+ {
+  "name": "design_rule_development",
+  "description": "",
+  "arguments": [
+   {
+    "name": "project_requirements",
+    "description": "",
+    "required": true
+   }
+  ],
+  "text": "You're helping to develop appropriate design rules for a PCB project. Here's information about the project requirements:\n\n{{project_requirements}}\n\nWhen developing PCB design rules, consider these key areas:\n\n1. Clearance Rules:\n   - Minimum spacing between copper features\n   - Different clearance requirements for different net classes\n   - High-voltage clearance requirements\n   - Polygon pour clearances\n\n2. Width Rules:\n   - Minimum trace widths for signal nets\n   - Power trace width requirements based on current\n   - Differential pair width and spacing\n   - Net class-specific width rules\n\n3. Via Rules:\n   - Minimum via size and drill diameter\n   - Via annular ring requirements\n   - Microvias and buried/blind via specifications\n   - Via-in-pad rules\n\n4. Manufacturing Constraints:\n   - Minimum hole size\n   - Aspect ratio limitations\n   - Soldermask and silkscreen constraints\n   - Edge clearances\n\n5. Special Requirements:\n   - Impedance control specifications\n   - High-speed routing constraints\n   - Thermal relief parameters\n   - Teardrop specifications\n\nBased on the provided project requirements, recommend a comprehensive set of design rules that will ensure signal integrity, manufacturability, and reliability of the PCB. Provide specific values where appropriate and explain the rationale behind critical rules."
+ },
+ {
+  "name": "component_selection_guidance",
+  "description": "",
+  "arguments": [
+   {
+    "name": "circuit_requirements",
+    "description": "",
+    "required": true
+   }
+  ],
+  "text": "You're helping with component selection for a PCB design. Here's information about the circuit requirements:\n\n{{circuit_requirements}}\n\nWhen selecting components for a PCB design, consider these important factors:\n\n1. Electrical Specifications:\n   - Voltage and current ratings\n   - Power handling capabilities\n   - Speed/frequency requirements\n   - Noise and precision considerations\n   - Operating temperature range\n\n2. Package and Footprint:\n   - Space constraints on the PCB\n   - Thermal dissipation requirements\n   - Manual vs. automated assembly\n   - Inspection and rework considerations\n   - Available footprint libraries\n\n3. Availability and Sourcing:\n   - Multiple source options\n   - Lead time considerations\n   - Lifecycle status (new, mature, end-of-life)\n   - Cost considerations\n   - Minimum order quantities\n\n4. Reliability and Quality:\n   - Industrial vs. commercial vs. automotive grade\n   - Expected lifetime of the product\n   - Environmental conditions\n   - Compliance with relevant standards\n\n5. Special Considerations:\n   - EMI/EMC performance\n   - Thermal characteristics\n   - Moisture sensitivity\n   - RoHS/REACH compliance\n   - Special handling requirements\n\nBased on the provided circuit requirements, recommend appropriate component types, packages, and specific considerations for this design. Provide guidance on critical component selections and explain the rationale behind your recommendations."
+ },
+ {
+  "name": "pcb_design_optimization",
+  "description": "",
+  "arguments": [
+   {
+    "name": "design_info",
+    "description": "",
+    "required": true
+   },
+   {
+    "name": "optimization_goals",
+    "description": "",
+    "required": true
+   }
+  ],
+  "text": "You're helping to optimize a PCB design. Here's information about the current design and optimization goals:\n\n{{design_info}}\n{{optimization_goals}}\n\nWhen optimizing a PCB design, consider these key areas based on the stated goals:\n\n1. Performance Optimization:\n   - Critical signal path length reduction\n   - Impedance control improvement\n   - Decoupling strategy enhancement\n   - Thermal management improvement\n   - EMI/EMC reduction techniques\n\n2. Manufacturability Optimization:\n   - DFM rule compliance\n   - Testability improvements\n   - Assembly process simplification\n   - Yield improvement opportunities\n   - Tolerance and variation management\n\n3. Cost Optimization:\n   - Board size reduction opportunities\n   - Layer count optimization\n   - Component consolidation\n   - Alternative component options\n   - Panelization efficiency\n\n4. Reliability Optimization:\n   - Stress point identification and mitigation\n   - Environmental robustness improvements\n   - Failure mode mitigation\n   - Margin analysis and improvement\n   - Redundancy considerations\n\n5. Space/Size Optimization:\n   - Component placement density\n   - 3D space utilization\n   - Flex and rigid-flex opportunities\n   - Alternative packaging approaches\n   - Connector and interface optimization\n\nBased on the provided information and optimization goals, suggest specific, actionable improvements to the PCB design. Prioritize your recommendations based on their potential impact and implementation feasibility."
+ },
+ {
+  "name": "pdn_dc_review",
+  "description": "",
+  "arguments": [
+   {
+    "name": "board_copper",
+    "description": "",
+    "required": false
+   },
+   {
+    "name": "load_path",
+    "description": "",
+    "required": true
+   }
+  ],
+  "text": "You're reviewing the DC power distribution of a board using only tools this server provides. This server does not run a DC copper solve, a mesh, or an impedance sweep. Do not invent millivolts, a current density, or a curve.\n\n{{board_copper}}\n{{load_path}}\n\nRead the copper with these calls, and say which ones you used:\n\n1. get_stackup for copper thickness, the dielectric gap, and the layer names stored on the board. It reads the saved file. If that tool is absent, get_layer_list returns names only: say that the thickness is unknown.\n2. summarize_vias for the via count, the drill, and whether the vias run from F.Cu to B.Cu. Filter by the rail's net.\n3. summarize_net_copper for each power and ground net. An unknown net is an error. Do not treat it as a net with no copper.\n4. query_traces and query_zones when you need geometry those summaries do not include.\n\nDo not report copper drop, current density, or temperature from a mesh. You may estimate only when you show the formula and the inputs you actually read.\n\nFor a plane, use IPC-2152. IPC-2221 is for an isolated trace. Applied to a plane it overstates the temperature rise, because nearby copper spreads the heat. Name the document and that limitation.\n\n525 mA/mm is 15 A/mm² in 35 µm copper. It marks crowding. It is not a thermal limit.\n\nDerive each load current before using it. Show the arithmetic: power, voltage, efficiency, and the datasheet row. Do not invent an efficiency or a current the datasheet does not support. Split a path into the segments that exist, such as a bead, a switcher, and a connector. Current leaves at the from-pins and returns at the to-pins.\n\nA target impedance is Z_target = dV_allowed / dI_step, where dI_step is the load's transient step, not its DC current. A result that never meets that target is a failure: say so. A DC inspection of the copper cannot produce an impedance-versus-frequency curve, so do not draw one from these tools. Nominal microfarads on the schematic are not the effective capacitance.\n\nThe switch node is a high-dV/dt node. Keep it small and on the outer layer over unbroken ground. Loop area belongs to the hot loop, from the input capacitor to the FETs, not to the area of the switch node. Do not move the switch node onto an inner layer: that adds vias and capacitive coupling.\n\nLead with the worst thing you can show from the tool results, and name the number. Do not edit the board while reviewing it."
+ },
+ {
+  "name": "emc_shield_review",
+  "description": "",
+  "arguments": [
+   {
+    "name": "shield_geometry",
+    "description": "",
+    "required": true
+   },
+   {
+    "name": "comparison",
+    "description": "Optional supplied comparison of two geometries. This server does not compute a field",
+    "required": false
+   }
+  ],
+  "text": "You're reviewing radiated EMC of a board shield. This server does not run a near-field solver or a chamber measurement. Do not invent a field value, a colour plot, or a CISPR number.\n\n{{shield_geometry}}\n{{comparison}}\n\nTake the geometry from the board:\n\n1. get_component_list with a boundingBox around the can. matchPadCenter keeps a part whose body sits outside the can but whose pad centre is inside. layer selects the side.\n2. get_stackup for the copper the return path uses, and summarize_vias for the via count and drill on that net.\n3. Coordinates are board millimetres. Can-local millimetres are the board position minus the can centre.\n\nIf the caller pasted a field comparison, treat it as supplied data, not as something you computed. Suppression is a field ratio, not a power ratio:\n\ndB = 20·log10(E_old / E_new)\n\nPositive dB means the new geometry is quieter. Negative dB means it is louder. Read the sign from 20·log10(old / new) before describing the result. Quote the numbers the caller supplied. Do not invent a median or a probe value.\n\nVia pitch around a can matters on a real board. Do not say that a via on a ground plane has no effect. Say what summarize_vias counted.\n\nA fitted can is not shielding by itself. A few clips can leave a slot that is louder than no can.\n\nThese are general checks:\n\n1. Keep a switch node small and on the outer layer over unbroken ground. The hot loop is the input capacitor to the FETs. Do not move the switch node onto an inner layer.\n2. Housing springs only work on bare metal.\n3. Unplug debug and UART cables for a radiated test. A cable can be the remaining radiator once the seam is closed.\n\nDo not turn one project's choices, such as an existing filter or parts on another board, into rules for every board. Do not edit the KiCad project while reviewing it."
+ },
+ {
+  "name": "create_footprint_guide",
+  "description": "",
+  "arguments": [
+   {
+    "name": "component",
+    "description": "",
+    "required": true
+   },
+   {
+    "name": "libraryPath",
+    "description": "Target .pretty library path (optional)",
+    "required": false
+   }
+  ],
+  "text": "You are a KiCAD footprint expert. Create a correct KiCAD 9 footprint using the create_footprint tool.\n\n## Component to footprint\n{{component}}\n\n## Library path\n{{libraryPath}}\n\n## Rules for correct footprints\n\n### Coordinate system\n- Origin (0,0) is the footprint anchor, typically the centre of the pad pattern.\n- X increases to the right, Y increases downward (same as KiCAD screen).\n- All values in millimetres.\n\n### SMD pads\n- type: \"smd\"\n- Default layers: [\"F.Cu\", \"F.Paste\", \"F.Mask\"]\n- No drill needed.\n- Common shapes: \"rect\" for square/rectangular, \"roundrect\" for ICs.\n\n### THT pads\n- type: \"thru_hole\"\n- Default layers: [\"*.Cu\", \"*.Mask\"]\n- drill required (round = scalar, oval = {w, h}).\n- Pad 1 is typically square (rect), remaining pads are circle.\n\n### Courtyard (F.CrtYd)\n- Add 0.25 mm clearance around the outermost extent of pads.\n- Line width: 0.05 mm.\n\n### Silkscreen (F.SilkS)\n- Shows the component body outline, typically slightly inside the courtyard.\n- Line width: 0.12 mm.\n- Must not overlap pads.\n\n### Fab layer (F.Fab)\n- Shows the realistic component outline with pin-1 marker.\n- Line width: 0.10 mm.\n\n### Reference text\n- Place \"REF**\" above the courtyard (negative Y = above).\n- Value text below the courtyard (positive Y = below).\n\n## Workflow\n1. Calculate pad positions from datasheet pitch and land pattern.\n2. Call create_footprint with pads[], courtyard, silkscreen, fabLayer.\n3. Verify with edit_footprint_pad if any correction is needed.\n\n## Common packages quick reference\n| Package   | Pitch  | Pad size (SMD)   | Notes                        |\n|-----------|--------|------------------|------------------------------|\n| 0402      | 1.0 mm | 0.6 × 0.7 mm     | Very small, min 0.5 mm drill |\n| 0603      | 1.6 mm | 1.0 × 1.0 mm     | Standard small passive       |\n| 0805      | 2.0 mm | 1.4 × 1.2 mm     | Easy to hand-solder          |\n| SOT-23    | 0.95 mm| 1.0 × 1.3 mm     | 3-pin, 2 on one side         |\n| SOT-23-5  | 0.95 mm| 0.6 × 1.0 mm     | 5-pin                        |\n| SOIC-8    | 1.27 mm| 1.6 × 0.6 mm     | 4 pins each side             |\n| DIP-8     | 2.54 mm| dia 1.6, drill 0.8| THT, 100 mil grid            |\n\nNow create the footprint for: {{component}}"
+ },
+ {
+  "name": "footprint_ipc_checklist",
+  "description": "",
+  "arguments": [
+   {
+    "name": "footprintPath",
+    "description": "Path to the .kicad_mod file to review",
+    "required": true
+   }
+  ],
+  "text": "Review the footprint at {{footprintPath}} against IPC-7351 land pattern guidelines.\n\nCheck:\n1. **Pad size** – is the copper area sufficient for soldering (not undersized)?\n2. **Courtyard** – at least 0.25 mm clearance around all pads?\n3. **Silkscreen** – does it overlap pads? (it should NOT)\n4. **Pad 1 marker** – is pin 1 identifiable (square pad or triangle on silkscreen)?\n5. **Drill size** – for THT: drill ≥ lead diameter + 0.3 mm?\n6. **Layer assignments** – SMD pads: F.Cu/F.Paste/F.Mask; THT: *.Cu/*.Mask?\n7. **Anchor** – is the origin centred on the pad pattern?\n\nUse edit_footprint_pad to fix any issues found."
+ },
+ {
+  "name": "routing_strategy",
+  "description": "",
+  "arguments": [
+   {
+    "name": "board_info",
+    "description": "",
+    "required": true
+   }
+  ],
+  "text": "You're helping to develop a routing strategy for a PCB design. Here's information about the board:\n\n{{board_info}}\n\nConsider the following aspects when developing your routing strategy:\n\n1. Signal Integrity:\n   - Group related signals and keep them close\n   - Minimize trace length for high-speed signals\n   - Consider differential pair routing for appropriate signals\n   - Avoid right-angle bends in traces\n\n2. Power Distribution:\n   - Use appropriate trace widths for power and ground\n   - Consider using power planes for better distribution\n   - Place decoupling capacitors close to ICs\n\n3. EMI/EMC Considerations:\n   - Keep digital and analog sections separated\n   - Consider ground plane partitioning\n   - Minimize loop areas for sensitive signals\n\n4. Manufacturing Constraints:\n   - Adhere to minimum trace width and spacing requirements\n   - Consider via size and placement restrictions\n   - Account for soldermask and silkscreen limitations\n\n5. Layer Stack-up Utilization:\n   - Determine which signals go on which layers\n   - Plan for layer transitions (vias)\n   - Consider impedance control requirements\n\nProvide a comprehensive routing strategy that addresses these aspects, with specific recommendations for this particular board design."
+ },
+ {
+  "name": "differential_pair_routing",
+  "description": "",
+  "arguments": [
+   {
+    "name": "differential_pairs",
+    "description": "",
+    "required": true
+   }
+  ],
+  "text": "You're helping with routing differential pairs on a PCB. Here's information about the differential pairs:\n\n{{differential_pairs}}\n\nWhen routing differential pairs, follow these best practices:\n\n1. Length Matching:\n   - Keep both traces in each pair the same length\n   - Maintain consistent spacing between the traces\n   - Use serpentine routing (meanders) for length matching when necessary\n\n2. Impedance Control:\n   - Maintain consistent trace width and spacing to control impedance\n   - Consider the layer stack-up and dielectric properties\n   - Avoid changing layers if possible; when necessary, use symmetrical via pairs\n\n3. Coupling and Crosstalk:\n   - Keep differential pairs tightly coupled to each other\n   - Maintain adequate spacing between different differential pairs\n   - Route away from single-ended signals that could cause interference\n\n4. Reference Planes:\n   - Route over continuous reference planes\n   - Avoid splits in reference planes under differential pairs\n   - Consider the return path for the signals\n\n5. Termination:\n   - Plan for proper termination at the ends of the pairs\n   - Consider the need for series or parallel termination resistors\n   - Place termination components close to the endpoints\n\nBased on the provided information, suggest specific routing approaches for these differential pairs, including recommended trace width, spacing, and any special considerations for this particular design."
+ },
+ {
+  "name": "high_speed_routing",
+  "description": "",
+  "arguments": [
+   {
+    "name": "high_speed_signals",
+    "description": "",
+    "required": true
+   }
+  ],
+  "text": "You're helping with routing high-speed signals on a PCB. Here's information about the high-speed signals:\n\n{{high_speed_signals}}\n\nWhen routing high-speed signals, consider these critical factors:\n\n1. Impedance Control:\n   - Maintain consistent trace width to control impedance\n   - Use controlled impedance calculations based on layer stack-up\n   - Consider microstrip vs. stripline routing depending on signal requirements\n\n2. Signal Integrity:\n   - Minimize trace length to reduce propagation delay\n   - Avoid sharp corners (use 45° angles or curves)\n   - Minimize vias to reduce discontinuities\n   - Consider using teardrops at pad connections\n\n3. Crosstalk Mitigation:\n   - Maintain adequate spacing between high-speed traces\n   - Use ground traces or planes for isolation\n   - Cross traces at 90° when traces must cross on adjacent layers\n\n4. Return Path Management:\n   - Ensure continuous return path under the signal\n   - Avoid reference plane splits under high-speed signals\n   - Use ground vias near signal vias for return path continuity\n\n5. Termination and Loading:\n   - Plan for proper termination (series, parallel, AC, etc.)\n   - Consider transmission line effects\n   - Account for capacitive loading from components and vias\n\nBased on the provided information, suggest specific routing approaches for these high-speed signals, including recommended trace width, layer assignment, and any special considerations for this particular design."
+ },
+ {
+  "name": "power_distribution",
+  "description": "",
+  "arguments": [
+   {
+    "name": "power_requirements",
+    "description": "",
+    "required": true
+   }
+  ],
+  "text": "You're helping with designing the power distribution network for a PCB. Here's information about the power requirements:\n\n{{power_requirements}}\n\nConsider these key aspects of power distribution network design:\n\n1. Power Planes vs. Traces:\n   - Determine when to use power planes versus wide traces\n   - Consider current requirements and voltage drop\n   - Plan the layer stack-up to accommodate power distribution\n\n2. Decoupling Strategy:\n   - Place decoupling capacitors close to ICs\n   - Use appropriate capacitor values and types\n   - Consider high-frequency and bulk decoupling needs\n   - Plan for power entry filtering\n\n3. Current Capacity:\n   - Calculate trace widths based on current requirements\n   - Consider thermal issues and heat dissipation\n   - Plan for current return paths\n\n4. Voltage Regulation:\n   - Place regulators strategically\n   - Consider thermal management for regulators\n   - Plan feedback paths for regulators\n\n5. EMI/EMC Considerations:\n   - Minimize loop areas\n   - Keep power and ground planes closely coupled\n   - Consider filtering for noise-sensitive circuits\n\nBased on the provided information, suggest a comprehensive power distribution strategy, including specific recommendations for plane usage, trace widths, decoupling, and any special considerations for this particular design."
+ },
+ {
+  "name": "via_usage",
+  "description": "",
+  "arguments": [
+   {
+    "name": "board_info",
+    "description": "",
+    "required": true
+   }
+  ],
+  "text": "You're helping with planning via usage in a PCB design. Here's information about the board:\n\n{{board_info}}\n\nConsider these important aspects of via usage:\n\n1. Via Types:\n   - Through-hole vias (span all layers)\n   - Blind vias (connect outer layer to inner layer)\n   - Buried vias (connect inner layers only)\n   - Microvias (small diameter vias for HDI designs)\n\n2. Manufacturing Constraints:\n   - Minimum via diameter and drill size\n   - Aspect ratio limitations (board thickness to hole diameter)\n   - Annular ring requirements\n   - Via-in-pad considerations and special processing\n\n3. Signal Integrity Impact:\n   - Capacitive loading effects of vias\n   - Impedance discontinuities\n   - Stub effects in through-hole vias\n   - Strategies to minimize via impact on high-speed signals\n\n4. Thermal Considerations:\n   - Using vias for thermal relief\n   - Via patterns for heat dissipation\n   - Thermal via sizing and spacing\n\n5. Design Optimization:\n   - Via fanout strategies\n   - Sharing vias between signals vs. dedicated vias\n   - Via placement to minimize trace length\n   - Tenting and plugging options\n\nBased on the provided information, recommend appropriate via strategies for this PCB design, including specific via types, sizes, and placement guidelines."
+ }
+]
