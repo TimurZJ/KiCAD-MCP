@@ -32,6 +32,122 @@ def _is_none_like(value: Any) -> bool:
     )
 
 
+# --------------------------------------------------------------------------- #
+# batch placement (one JSON request -> many placed components)
+# --------------------------------------------------------------------------- #
+
+
+class PlacementError(ValueError):
+    """A batch placement request that cannot be honoured. Message is user-facing."""
+
+
+def _placement_number(value: Any, what: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise PlacementError(f"{what} must be a number, got {value!r}")
+    return float(value)
+
+
+def _normalise_placement(raw: Any, factor: float, where: str) -> Dict[str, Any]:
+    if not isinstance(raw, dict):
+        raise PlacementError(f"{where}: must be an object")
+    reference = raw.get("reference")
+    if not isinstance(reference, str) or not reference.strip():
+        raise PlacementError(f"{where}: reference is required")
+    footprint = raw.get("footprint") or raw.get("componentId")
+    if not isinstance(footprint, str) or not footprint.strip():
+        raise PlacementError(f"{where}: footprint is required (Library:Footprint)")
+    if raw.get("x") is None or raw.get("y") is None:
+        raise PlacementError(f"{where}: x and y are required")
+    return {
+        "reference": reference.strip(),
+        "footprint": footprint.strip(),
+        "x_mm": _placement_number(raw["x"], f"{where}.x") * factor,
+        "y_mm": _placement_number(raw["y"], f"{where}.y") * factor,
+        "rotation": _placement_number(raw.get("rotation", 0), f"{where}.rotation"),
+        "layer": raw.get("layer") or "F.Cu",
+        "value": raw.get("value", ""),
+    }
+
+
+def _expand_circle(circle: Any, factor: float) -> List[Dict[str, Any]]:
+    """Expand a ring generator into ``count`` placements around a circle."""
+    if not isinstance(circle, dict):
+        raise PlacementError("circle must be an object")
+    footprint = circle.get("footprint") or circle.get("componentId")
+    if not isinstance(footprint, str) or not footprint.strip():
+        raise PlacementError("circle.footprint is required")
+    count = circle.get("count")
+    if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+        raise PlacementError("circle.count must be a positive integer")
+    center = circle.get("center")
+    if not isinstance(center, dict):
+        raise PlacementError("circle.center must be an object with x and y")
+    cx = _placement_number(center.get("x"), "circle.center.x") * factor
+    cy = _placement_number(center.get("y"), "circle.center.y") * factor
+    radius = _placement_number(circle.get("radius"), "circle.radius") * factor
+    angle_start = _placement_number(circle.get("angleStart", 0), "circle.angleStart")
+    step = circle.get("angleStep")
+    if step is None:
+        step = 360.0 / count
+    angle_step = _placement_number(step, "circle.angleStep")
+    rotation_offset = _placement_number(
+        circle.get("rotationOffset", 0), "circle.rotationOffset"
+    )
+    prefix = circle.get("referencePrefix", "R")
+    start_number = circle.get("startNumber", 1)
+    if isinstance(start_number, bool) or not isinstance(start_number, int):
+        raise PlacementError("circle.startNumber must be an integer")
+    value = circle.get("value", "")
+    layer = circle.get("layer") or "F.Cu"
+
+    placements: List[Dict[str, Any]] = []
+    for i in range(count):
+        angle = angle_start + i * angle_step
+        rad = math.radians(angle)
+        placements.append(
+            {
+                "reference": f"{prefix}{start_number + i}",
+                "footprint": footprint.strip(),
+                "x_mm": cx + radius * math.cos(rad),
+                "y_mm": cy + radius * math.sin(rad),
+                "rotation": angle + rotation_offset,
+                "layer": layer,
+                "value": value,
+            }
+        )
+    return placements
+
+
+def expand_placements(params: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Validate a batch placement request and return placements in millimetres.
+
+    Accepts an explicit ``placements`` array and/or a ``circle`` generator that
+    expands to ``count`` placements at ``angleStep`` around ``center``/``radius``.
+    Shared by the SWIG and IPC back ends so both accept identical input.
+    """
+    if not isinstance(params, dict):
+        raise PlacementError("params must be an object")
+    unit = params.get("unit") or "mm"
+    factor = _BOX_UNIT_TO_MM.get(unit)
+    if factor is None:
+        raise PlacementError(
+            f"unit must be one of {', '.join(_BOX_UNIT_TO_MM)}, got {unit!r}"
+        )
+
+    placements: List[Dict[str, Any]] = []
+    raw = params.get("placements")
+    if raw is not None:
+        if not isinstance(raw, list):
+            raise PlacementError("placements must be a list")
+        for i, item in enumerate(raw):
+            placements.append(_normalise_placement(item, factor, f"placements[{i}]"))
+    if params.get("circle") is not None:
+        placements.extend(_expand_circle(params["circle"], factor))
+    if not placements:
+        raise PlacementError("provide a non-empty placements list and/or a circle")
+    return placements
+
+
 def _query_box(bbox: Any) -> Tuple[Optional[Tuple[float, float, float, float]], Optional[str]]:
     """Inclusive millimetre rectangle from a ``boundingBox`` argument.
 
@@ -305,6 +421,64 @@ class ComponentCommands(PlacementOptimizerCommands):
                 "success": False,
                 "message": "Failed to place component",
                 "errorDetails": str(e),
+            }
+
+    def batch_place_components(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Place a batch of components from one JSON request.
+
+        Accepts ``placements`` (an explicit list) and/or ``circle`` (a ring
+        generator). Each entry is applied with :meth:`place_component`, so
+        library lookup, value and layer handling match the single-placement tool.
+        """
+        try:
+            if not self.board:
+                return {
+                    "success": False,
+                    "message": "No board is loaded",
+                    "errorDetails": "Load or create a board first",
+                }
+            try:
+                placements = expand_placements(params)
+            except PlacementError as exc:
+                return {
+                    "success": False,
+                    "message": str(exc),
+                    "errorDetails": "Invalid batch placement",
+                }
+
+            placed: List[Dict[str, Any]] = []
+            failed: List[Dict[str, Any]] = []
+            for spec in placements:
+                result = self.place_component(
+                    {
+                        "componentId": spec["footprint"],
+                        "position": {"x": spec["x_mm"], "y": spec["y_mm"], "unit": "mm"},
+                        "reference": spec["reference"],
+                        "value": spec.get("value", ""),
+                        "rotation": spec["rotation"],
+                        "layer": spec["layer"],
+                    }
+                )
+                if result.get("success"):
+                    placed.append(result.get("component"))
+                else:
+                    failed.append(
+                        {"reference": spec["reference"], "error": result.get("message")}
+                    )
+
+            return {
+                "success": bool(placed) and not failed,
+                "message": f"Placed {len(placed)}/{len(placements)} component(s)",
+                "count": len(placed),
+                "placed": placed,
+                "failed": failed,
+            }
+        except Exception as exc:  # noqa: BLE001 - surfaced to the caller
+            logger.error(f"Error batch placing components: {exc}")
+            return {
+                "success": False,
+                "message": "Failed to batch place components",
+                "errorDetails": str(exc),
             }
 
     def move_component(self, params: Dict[str, Any]) -> Dict[str, Any]:

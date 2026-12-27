@@ -20,8 +20,8 @@ The [Model Context Protocol](https://modelcontextprotocol.io/) is an open standa
 
 **Key Capabilities:**
 
-- 276 tools registered; 244 of them indexed for keyword discovery across 21 categories
-- 276 tools across 21 categories with JSON Schema validation
+- 278 tools registered; 246 of them indexed for keyword discovery across 21 categories
+- 278 tools across 21 categories with JSON Schema validation
 - Keyword tool discovery via `search_tools` / `get_category_tools`
 - Optional toolboxes: start with a 37-tool core and open the rest by category,
   to save context and stay under client tool limits
@@ -90,10 +90,10 @@ connector) becomes a library symbol without drawing pins by hand. Pair it with
 
 ## Available Tools
 
-The server exposes every tool directly, so your assistant can call any of them without a discovery step -- just ask for what you want to accomplish. All **276 tools** are registered; 244 of them are indexed into 21 functional categories, so `search_tools` and `get_category_tools` can find one by keyword, and each category doubles as a [toolbox](#toolboxes).
+The server exposes every tool directly, so your assistant can call any of them without a discovery step -- just ask for what you want to accomplish. All **278 tools** are registered; 246 of them are indexed into 21 functional categories, so `search_tools` and `get_category_tools` can find one by keyword, and each category doubles as a [toolbox](#toolboxes).
 
 The lists below are a curated tour of the most useful tools, not the full set.
-For the complete, generated reference of all 276 tools -- including how each one
+For the complete, generated reference of all 278 tools -- including how each one
 is discovered -- see [Tool Inventory](docs/TOOL_INVENTORY.md).
 For a worked example of per-variant DNP, field overrides and BOM export, see
 [KiCad 10 design variants](docs/DESIGN_VARIANTS.md).
@@ -109,7 +109,7 @@ For a worked example of per-variant DNP, field overrides and BOM export, see
 - `get_project_info` - Retrieve project metadata
 - `snapshot_project` - Save named checkpoint snapshot
 
-### Board Operations (19 tools)
+### Board Operations (20 tools)
 
 - `set_board_size` - Configure PCB dimensions
 - `add_board_outline` - Create board edge (rectangle, circle, polygon, rounded rectangle)
@@ -121,13 +121,14 @@ For a worked example of per-variant DNP, field overrides and BOM export, see
 - `get_board_extents` - Get board bounding box
 - `add_mounting_hole` - Place mounting holes
 - `add_board_text` - Add text annotations
+- `add_board_primitives` - Batch-draw lines, rectangles, circles, arcs and polylines on one layer
 - `add_zone` - Add copper zone/pour with clearance settings
 - `clear_board_outline` / `replace_board_outline` - Remove or swap the Edge.Cuts outline
 - `set_board_origin` / `get_board_origin` - Read and set the drill/place and grid origins
 - `list_graphics` / `update_graphic` / `delete_graphic` - Inspect and edit drawing items
 - `import_svg_logo` - Import SVG file as PCB silkscreen polygons
 
-### Component Management (27 tools)
+### Component Management (28 tools)
 
 - `place_component` - Place single component with footprint
 - `move_component` - Reposition existing component
@@ -142,6 +143,7 @@ For a worked example of per-variant DNP, field overrides and BOM export, see
 - `get_component_list` - List all placed components
 - `get_pad_position` - Get precise pad position
 - `place_component_array` - Create component grids/patterns
+- `batch_place_components` - Place a batch of parts in one call (explicit list and/or a circle generator with angle step)
 - `align_components` - Align multiple components
 - `duplicate_component` - Copy existing component
 - `batch_move_components` - Move many components in one transactional call

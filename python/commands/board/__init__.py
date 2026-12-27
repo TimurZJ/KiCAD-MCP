@@ -9,6 +9,7 @@ import pcbnew
 
 from .layers import BoardLayerCommands
 from .outline import BoardOutlineCommands
+from .primitives import BoardPrimitiveCommands
 
 # Import specialized modules
 from .size import BoardSizeCommands
@@ -28,6 +29,7 @@ class BoardCommands:
         self.size_commands = BoardSizeCommands(board)
         self.layer_commands = BoardLayerCommands(board)
         self.outline_commands = BoardOutlineCommands(board)
+        self.primitive_commands = BoardPrimitiveCommands(board)
         self.view_commands = BoardViewCommands(board)
 
     # Delegate board size commands
@@ -92,6 +94,11 @@ class BoardCommands:
         """Add text annotation to the PCB"""
         self.outline_commands.board = self.board
         return self.outline_commands.add_text(params)
+
+    def add_board_primitives(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Draw a batch of graphic primitives on one PCB layer"""
+        self.primitive_commands.board = self.board
+        return self.primitive_commands.add_board_primitives(params)
 
     # Delegate view commands
     def get_board_info(self, params: Dict[str, Any]) -> Dict[str, Any]:

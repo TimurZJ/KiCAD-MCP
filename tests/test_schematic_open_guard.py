@@ -400,6 +400,7 @@ _NOT_SCHEMATIC_WRITERS = {
             # board.ts
             "add_board_outline",
             "add_board_text",
+            "add_board_primitives",
             "add_layer",
             "add_mounting_hole",
             "add_zone",
@@ -416,6 +417,7 @@ _NOT_SCHEMATIC_WRITERS = {
             # component.ts
             "align_components",
             "batch_move_components",
+            "batch_place_components",
             "delete_component",
             "duplicate_component",
             "edit_component",

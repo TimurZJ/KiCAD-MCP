@@ -1927,23 +1927,29 @@ class IPCBoardAPI(BoardAPI):
         layer: str = "F.SilkS",
         size: float = 1.0,
         rotation: float = 0,
+        thickness: float = 0.15,
         bold: bool = False,
         italic: bool = False,
     ) -> bool:
         """Add text to the board."""
         try:
             from kipy.board_types import BoardText
-            from kipy.geometry import Angle, Vector2
+            from kipy.geometry import Vector2
             from kipy.proto.board.board_types_pb2 import BoardLayer
             from kipy.util.units import from_mm
 
             board = self._get_board()
 
-            # Create text
+            # Create text.  In kipy the font size, rotation and stroke width live on
+            # the text *attributes* (BoardText itself has no ``angle``/``size``), so
+            # they must be written there -- otherwise KiCad saves a 0-size text that
+            # renders invisible.
             board_text = BoardText()
             board_text.value = text
             board_text.position = Vector2.from_xy(from_mm(x), from_mm(y))
-            board_text.angle = Angle.from_degrees(rotation)
+            board_text.attributes.size = Vector2.from_xy(from_mm(size), from_mm(size))
+            board_text.attributes.angle = rotation
+            board_text.attributes.stroke_width = from_mm(thickness)
             board_text.attributes.bold = bold
             board_text.attributes.italic = italic
 

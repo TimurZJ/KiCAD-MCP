@@ -663,9 +663,11 @@ class KiCADInterface(SchematicHandlersMixin):
             "hierarchical_place": self.hierarchical_place_commands.hierarchical_place,
             "add_text": self.board_commands.add_text,
             "add_board_text": self.board_commands.add_text,  # Alias for TypeScript tool
+            "add_board_primitives": self.board_commands.add_board_primitives,
             # Component commands
             "route_pad_to_pad": self.routing_commands.route_pad_to_pad,
             "place_component": self._handle_place_component,
+            "batch_place_components": self.component_commands.batch_place_components,
             "move_component": self.component_commands.move_component,
             "batch_move_components": self._handle_batch_move_components,
             "rotate_component": self.component_commands.rotate_component,
@@ -966,10 +968,12 @@ class KiCADInterface(SchematicHandlersMixin):
         "set_board_size": "_ipc_set_board_size",
         "get_board_info": "_ipc_get_board_info",
         "add_board_outline": "_ipc_add_board_outline",
+        "add_board_primitives": "_ipc_add_board_primitives",
         "add_mounting_hole": "_ipc_add_mounting_hole",
         "get_layer_list": "_ipc_get_layer_list",
         # Component commands
         "place_component": "_ipc_place_component",
+        "batch_place_components": "_ipc_batch_place_components",
         "move_component": "_ipc_move_component",
         "batch_move_components": "_ipc_batch_move_components",
         "rotate_component": "_ipc_rotate_component",
@@ -1685,6 +1689,7 @@ class KiCADInterface(SchematicHandlersMixin):
         # it reported success and wrote nothing to disk, identical to #222.
         "modify_trace",
         "place_component",
+        "batch_place_components",
         "move_component",
         "rotate_component",
         "delete_component",
@@ -1697,6 +1702,7 @@ class KiCADInterface(SchematicHandlersMixin):
         "delete_trace",
         "add_net",
         "add_board_outline",
+        "add_board_primitives",
         "clear_board_outline",
         "replace_board_outline",
         "delete_graphic",
@@ -6887,6 +6893,7 @@ print("ok")
             layer = params.get("layer", "F.SilkS")
             size = params.get("size", 1.0)
             rotation = params.get("rotation", 0)
+            thickness = params.get("thickness", 0.15)
             style = params.get("style") or "normal"
             if style not in TEXT_STYLES:
                 return {
@@ -6901,6 +6908,7 @@ print("ok")
                 layer=layer,
                 size=size,
                 rotation=rotation,
+                thickness=thickness,
                 bold=style == "bold",
                 italic=style == "italic",
             )
@@ -6976,6 +6984,69 @@ print("ok")
         except Exception as e:
             logger.error(f"IPC get_board_info error: {e}")
             return {"success": False, "message": str(e), "_no_open_document": True}
+
+    def _ipc_batch_place_components(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """IPC handler for batch_place_components - places a batch of components
+        on the live board so they appear in the KiCad UI immediately.
+
+        ``placements`` (explicit list) and/or ``circle`` (ring generator) are
+        expanded by the shared ``expand_placements`` validator and applied one by
+        one over IPC, reusing the single-placement path so library lookup and
+        value/layer handling stay identical. One bad entry does not abort the
+        rest of the batch; the reply reports ``placed`` and ``failed``.
+        """
+        try:
+            from commands.component import PlacementError, expand_placements
+        except Exception as e:  # noqa: BLE001 - surfaced to the caller
+            return {"success": False, "message": f"batch placement unavailable: {e}"}
+
+        try:
+            placements = expand_placements(params)
+        except PlacementError as exc:
+            return {"success": False, "message": str(exc)}
+
+        placed: List[Dict[str, Any]] = []
+        failed: List[Dict[str, Any]] = []
+        for spec in placements:
+            try:
+                ok = self.ipc_board_api.place_component(
+                    reference=spec["reference"],
+                    footprint=spec["footprint"],
+                    x=spec["x_mm"],
+                    y=spec["y_mm"],
+                    rotation=spec["rotation"],
+                    layer=spec["layer"],
+                    value=spec.get("value", ""),
+                )
+            except Exception as exc:  # noqa: BLE001 - keep going through the batch
+                failed.append({"reference": spec["reference"], "error": str(exc)})
+                continue
+            if ok:
+                placed.append(
+                    {
+                        "reference": spec["reference"],
+                        "footprint": spec["footprint"],
+                        "position": {
+                            "x": round(spec["x_mm"], 4),
+                            "y": round(spec["y_mm"], 4),
+                            "unit": "mm",
+                        },
+                        "rotation": spec["rotation"],
+                        "layer": spec["layer"],
+                    }
+                )
+            else:
+                failed.append(
+                    {"reference": spec["reference"], "error": "place_component returned False"}
+                )
+
+        return {
+            "success": bool(placed) and not failed,
+            "message": f"Placed {len(placed)}/{len(placements)} component(s) (visible in KiCAD UI)",
+            "count": len(placed),
+            "placed": placed,
+            "failed": failed,
+        }
 
     def _ipc_place_component(self, params: Dict[str, Any]) -> Dict[str, Any]:
         """IPC handler for place_component - places component with real-time UI update"""
@@ -7505,6 +7576,147 @@ print("ok")
                 points.append({"x": cx + r * math.cos(angle), "y": cy + r * math.sin(angle)})
         return points
 
+    def _ipc_add_board_primitives(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """IPC handler for add_board_primitives - draws a batch of graphic
+        primitives on the live board so they appear in the KiCad UI at once.
+
+        Lines, rectangles, circles, arcs and polylines/polygons are built with
+        kipy's board types and committed in one transaction (a single undo step).
+        The top-level ``layer`` is the batch container. Validation is shared with
+        the SWIG back end via ``normalize_primitives``, so both accept identical
+        input.
+        """
+        try:
+            from commands.board.primitives import (
+                _LAYER_NAME_ALIASES,
+                PrimitiveError,
+                _layer_key,
+                normalize_primitives,
+            )
+            from kipy.board_types import (
+                BoardArc,
+                BoardCircle,
+                BoardPolygon,
+                BoardRectangle,
+                BoardSegment,
+                PolyLineNode,
+                PolygonWithHoles,
+            )
+            from kipy.geometry import Vector2
+            from kipy.util.board_layer import CANONICAL_LAYER_NAMES, layer_from_canonical_name
+            from kipy.util.units import from_mm
+        except Exception as e:  # noqa: BLE001 - kipy only present in IPC mode
+            return {"success": False, "message": f"IPC primitives unavailable: {e}"}
+
+        import math
+
+        try:
+            spec = normalize_primitives(params)
+        except PrimitiveError as exc:
+            return {"success": False, "message": str(exc)}
+
+        # Accept both the legacy and the KiCad 10 spelling of a layer name
+        # ("F.SilkS" vs "F.Silkscreen", "Dwgs.User" vs "User.Drawings", ...).
+        try:
+            layer = layer_from_canonical_name(spec["layer"])
+        except Exception:
+            layer = None
+        if layer is None:
+            target = _LAYER_NAME_ALIASES.get(
+                _layer_key(spec["layer"]), _layer_key(spec["layer"])
+            )
+            for candidate, candidate_name in CANONICAL_LAYER_NAMES.items():
+                if _layer_key(candidate_name) == target:
+                    layer = candidate
+                    break
+        if layer is None:
+            return {
+                "success": False,
+                "message": f"Layer '{spec['layer']}' is not a drawable board layer",
+            }
+
+        def v(x_mm: float, y_mm: float):
+            return Vector2.from_xy(from_mm(x_mm), from_mm(y_mm))
+
+        def styled(shape, stroke_mm: float, filled: bool = False):
+            shape.layer = layer
+            shape.attributes.stroke.width = from_mm(stroke_mm)
+            shape.attributes.fill.filled = bool(filled)
+            return shape
+
+        try:
+            board = self.ipc_board_api._get_board()
+            commit = board.begin_commit()
+            created = 0
+            try:
+                for prim in spec["primitives"]:
+                    ptype = prim["type"]
+                    if ptype == "line":
+                        seg = BoardSegment()
+                        seg.start = v(*prim["start_mm"])
+                        seg.end = v(*prim["end_mm"])
+                        board.create_items(styled(seg, prim["stroke_mm"]))
+                        created += 1
+                    elif ptype == "rect":
+                        x, y = prim["corner_mm"]
+                        rect = BoardRectangle()
+                        rect.top_left = v(x, y)
+                        rect.bottom_right = v(x + prim["width_mm"], y + prim["height_mm"])
+                        board.create_items(styled(rect, prim["stroke_mm"], prim["filled"]))
+                        created += 1
+                    elif ptype == "circle":
+                        cx, cy = prim["center_mm"]
+                        circle = BoardCircle()
+                        circle.center = v(cx, cy)
+                        circle.radius_point = v(cx + prim["radius_mm"], cy)
+                        board.create_items(styled(circle, prim["stroke_mm"], prim["filled"]))
+                        created += 1
+                    elif ptype == "arc":
+                        cx, cy = prim["center_mm"]
+                        radius = prim["radius_mm"]
+                        a0 = math.radians(prim["start_angle"])
+                        a1 = math.radians(prim["end_angle"])
+                        if a1 <= a0:
+                            a1 += 2 * math.pi
+                        am = (a0 + a1) / 2.0
+                        arc = BoardArc()
+                        arc.start = v(cx + radius * math.cos(a0), cy + radius * math.sin(a0))
+                        arc.mid = v(cx + radius * math.cos(am), cy + radius * math.sin(am))
+                        arc.end = v(cx + radius * math.cos(a1), cy + radius * math.sin(a1))
+                        board.create_items(styled(arc, prim["stroke_mm"]))
+                        created += 1
+                    else:  # poly
+                        points = prim["points_mm"]
+                        if prim["closed"] or prim["filled"]:
+                            poly = BoardPolygon()
+                            outline = PolygonWithHoles()
+                            for px, py in points:
+                                outline.outline.append(PolyLineNode.from_point(v(px, py)))
+                            outline.outline.closed = True
+                            poly.polygons.append(outline)
+                            board.create_items(styled(poly, prim["stroke_mm"], prim["filled"]))
+                            created += 1
+                        else:
+                            for start, end in zip(points, points[1:]):
+                                seg = BoardSegment()
+                                seg.start = v(*start)
+                                seg.end = v(*end)
+                                board.create_items(styled(seg, prim["stroke_mm"]))
+                                created += 1
+                board.push_commit(commit, "Added board primitives")
+            except Exception:
+                board.drop_commit(commit)
+                raise
+            return {
+                "success": True,
+                "message": f"Drew {created} item(s) on {spec['layer']} (visible in KiCAD UI)",
+                "layer": spec["layer"],
+                "count": created,
+            }
+        except Exception as e:  # noqa: BLE001 - surfaced to the caller
+            logger.error(f"IPC add_board_primitives error: {e}")
+            return {"success": False, "message": str(e)}
+
     def _ipc_add_board_outline(self, params: Dict[str, Any]) -> Dict[str, Any]:
         """IPC handler for add_board_outline - adds board edge with real-time UI update.
 
@@ -8004,6 +8216,7 @@ print("ok")
                 layer=params.get("layer", "F.SilkS"),
                 size=params.get("size", 1.0),
                 rotation=params.get("rotation", 0),
+                thickness=params.get("thickness", 0.15),
             )
             return {
                 "success": success,

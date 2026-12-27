@@ -87,3 +87,60 @@ def test_ipc_unknown_style_is_refused() -> None:
     result = iface._ipc_add_text({**PARAMS, "style": "underline"})
     assert result["success"] is False
     iface.ipc_board_api.add_text.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# Regression: IPCBoardAPI.add_text must actually write size / rotation /
+# thickness onto the text *attributes*.  BoardText has no ``angle``/``size`` of
+# its own, so the old code set ``board_text.angle`` (a no-op) and never set the
+# size, and KiCad saved every text as ``(size 0 0)`` -- an invisible label.
+# ---------------------------------------------------------------------------
+
+
+def _ipc_board_api_with_fake_board():
+    from kicad_api.ipc_backend import IPCBoardAPI
+
+    captured = {}
+
+    class _FakeBoard:
+        def begin_commit(self):
+            return object()
+
+        def create_items(self, item):
+            captured["item"] = item
+
+        def push_commit(self, commit, message):
+            captured["message"] = message
+
+    api = IPCBoardAPI.__new__(IPCBoardAPI)
+    api._get_board = lambda: _FakeBoard()  # type: ignore[method-assign]
+    api._notify = lambda *a, **k: None  # type: ignore[method-assign]
+    return api, captured
+
+
+def test_ipc_add_text_writes_size_rotation_thickness() -> None:
+    from kipy.util.units import from_mm
+
+    api, captured = _ipc_board_api_with_fake_board()
+    ok = api.add_text(
+        "TORONTO", 97.8, 118.8, layer="F.SilkS",
+        size=2.2, rotation=5, thickness=0.35,
+    )
+    assert ok is True
+    text = captured["item"]
+    assert text.value == "TORONTO"
+    assert text.attributes.size.x == from_mm(2.2)
+    assert text.attributes.size.y == from_mm(2.2)
+    assert text.attributes.angle == 5
+    assert text.attributes.stroke_width == from_mm(0.35)
+    assert text.position.x == from_mm(97.8)
+    assert text.position.y == from_mm(118.8)
+
+
+def test_ipc_handler_forwards_thickness() -> None:
+    iface = _ipc_iface()
+    iface._ipc_add_text({**PARAMS, "thickness": 0.42})
+    kwargs = iface.ipc_board_api.add_text.call_args.kwargs
+    assert kwargs["thickness"] == 0.42
+    # schema default is applied when the caller omits size/thickness
+    assert kwargs["size"] == 1.0

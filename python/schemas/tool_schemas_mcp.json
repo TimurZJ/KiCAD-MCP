@@ -91,6 +91,183 @@
   }
  },
  {
+  "name": "add_board_primitives",
+  "description": "Draw a batch of graphic primitives (line, rect, circle, arc, polyline/polygon) on one PCB layer, e.g. F.SilkS/B.SilkS silkscreen, F.Fab, F.Cu or Edge.Cuts. The top-level 'layer' is the container for the whole batch; every primitive is drawn on it. Stroke (line) width is 0.2-10 mm; a per-primitive 'strokeWidth' overrides the batch 'width'.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "layer": {
+     "type": "string",
+     "description": "Layer every primitive in the batch is drawn on, e.g. F.SilkS, B.SilkS, F.Fab, Edge.Cuts, F.Cu"
+    },
+    "unit": {
+     "type": "string",
+     "enum": [
+      "mm",
+      "mil",
+      "inch"
+     ],
+     "default": "mm",
+     "description": "Unit for every coordinate and length in the batch"
+    },
+    "width": {
+     "type": "number",
+     "minimum": 0.2,
+     "maximum": 10,
+     "description": "Default stroke (line) width for the batch in the batch unit, 0.2-10 mm"
+    },
+    "filled": {
+     "type": "boolean",
+     "default": false,
+     "description": "Default fill for closed shapes (rect, circle, polygon)"
+    },
+    "primitives": {
+     "type": "array",
+     "minItems": 1,
+     "description": "Primitives to draw on 'layer'",
+     "items": {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "enum": [
+         "line",
+         "rect",
+         "rectangle",
+         "circle",
+         "arc",
+         "poly",
+         "polyline",
+         "polygon"
+        ],
+        "description": "Primitive kind: line | rect | circle | arc | polyline/polygon"
+       },
+       "start": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "number"
+         },
+         "y": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "x",
+         "y"
+        ],
+        "description": "line: first point"
+       },
+       "end": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "number"
+         },
+         "y": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "x",
+         "y"
+        ],
+        "description": "line: second point"
+       },
+       "x": {
+        "type": "number",
+        "description": "rect: left edge; circle/arc: center X"
+       },
+       "y": {
+        "type": "number",
+        "description": "rect: top edge; circle/arc: center Y"
+       },
+       "center": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "type": "number"
+         },
+         "y": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "x",
+         "y"
+        ],
+        "description": "circle/arc: center; rect: centre (alternative to x/y)"
+       },
+       "width": {
+        "type": "number",
+        "description": "rect: width (dimension)"
+       },
+       "height": {
+        "type": "number",
+        "description": "rect: height (dimension)"
+       },
+       "radius": {
+        "type": "number",
+        "description": "circle/arc: radius"
+       },
+       "start_angle": {
+        "type": "number",
+        "description": "arc: start angle in degrees (default 0)"
+       },
+       "end_angle": {
+        "type": "number",
+        "description": "arc: end angle in degrees (default 90)"
+       },
+       "points": {
+        "type": "array",
+        "minItems": 2,
+        "description": "polyline/polygon: vertices",
+        "items": {
+         "type": "object",
+         "properties": {
+          "x": {
+           "type": "number"
+          },
+          "y": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "x",
+          "y"
+         ]
+        }
+       },
+       "closed": {
+        "type": "boolean",
+        "description": "poly: close the loop (default true for 'polygon', false otherwise)"
+       },
+       "filled": {
+        "type": "boolean",
+        "description": "Fill this closed shape (rect, circle or polygon)"
+       },
+       "strokeWidth": {
+        "type": "number",
+        "minimum": 0.2,
+        "maximum": 10,
+        "description": "Per-primitive stroke width in mm; overrides the batch 'width'"
+       }
+      },
+      "required": [
+       "type"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "layer",
+    "primitives"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
   "name": "add_board_text",
   "description": "Add a text label to a PCB layer (e.g. silkscreen, fab, courtyard).",
   "inputSchema": {
@@ -9117,6 +9294,140 @@
    "required": [
     "toolboxes"
    ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "batch_place_components",
+  "description": "Place a batch of PCB components from one JSON request: an explicit 'placements' list and/or a 'circle' generator (footprint, count, center, radius, angleStart, angleStep, rotationOffset, referencePrefix, ...). One call; over IPC the parts appear in the KiCad UI. Reuses place_component per entry.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "unit": {
+     "type": "string",
+     "enum": [
+      "mm",
+      "mil",
+      "inch"
+     ],
+     "default": "mm",
+     "description": "Unit for all coordinates in the batch"
+    },
+    "placements": {
+     "type": "array",
+     "description": "Explicit placements",
+     "items": {
+      "type": "object",
+      "properties": {
+       "reference": {
+        "type": "string",
+        "description": "Reference designator (e.g. R1)"
+       },
+       "footprint": {
+        "type": "string",
+        "description": "Library:Footprint (e.g. Resistor_SMD:R_0805_2012Metric)"
+       },
+       "x": {
+        "type": "number"
+       },
+       "y": {
+        "type": "number"
+       },
+       "rotation": {
+        "type": "number",
+        "default": 0
+       },
+       "layer": {
+        "type": "string",
+        "enum": [
+         "F.Cu",
+         "B.Cu"
+        ],
+        "default": "F.Cu"
+       },
+       "value": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "reference",
+       "footprint",
+       "x",
+       "y"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "circle": {
+     "type": "object",
+     "description": "Ring generator: expands to count placements around center/radius",
+     "properties": {
+      "footprint": {
+       "type": "string"
+      },
+      "count": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "center": {
+       "type": "object",
+       "properties": {
+        "x": {
+         "type": "number"
+        },
+        "y": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "x",
+        "y"
+       ]
+      },
+      "radius": {
+       "type": "number"
+      },
+      "angleStart": {
+       "type": "number",
+       "default": 0
+      },
+      "angleStep": {
+       "type": "number",
+       "description": "Degrees between parts (default 360/count)"
+      },
+      "rotationOffset": {
+       "type": "number",
+       "default": 0
+      },
+      "referencePrefix": {
+       "type": "string",
+       "default": "R"
+      },
+      "startNumber": {
+       "type": "integer",
+       "default": 1
+      },
+      "value": {
+       "type": "string"
+      },
+      "layer": {
+       "type": "string",
+       "enum": [
+        "F.Cu",
+        "B.Cu"
+       ],
+       "default": "F.Cu"
+      }
+     },
+     "required": [
+      "footprint",
+      "count",
+      "center",
+      "radius"
+     ],
+     "additionalProperties": false
+    }
+   },
    "additionalProperties": false
   }
  },
