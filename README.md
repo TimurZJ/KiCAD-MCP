@@ -54,6 +54,12 @@ atomic and fast, and the number of tool calls stays well under client limits.
 
 ![Batch processing of components and nets](screenshots/Batch_processing.png)
 
+### Batch PCB Placement and Silkscreen Drawing
+
+Batch tools handle entire groups of PCB items in a single call — no need to loop through components one by one. Use `batch_place_components` to place dozens of footprints at once with exact positions, rotations, and layers. Use `batch_move_components` for transactional repositioning. Use `add_board_primitives` to draw lines, rectangles, circles, arcs and polylines on any layer (e.g. F.SilkS silkscreen) in one go. Use `add_board_text` for text annotations. Large edits stay atomic and fast, and the number of tool calls stays well under client limits.
+
+![Batch PCB placement and silkscreen primitives](screenshots/BatchExample.png)
+
 ### Autoplacement
 
 `suggest_placement` proposes a layout that shortens total wire length, rotates
